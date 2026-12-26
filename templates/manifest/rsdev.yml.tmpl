@@ -1,0 +1,5 @@
+# How rs.dev runs this app. Apply a change with: rsdev down {{APP}} && rsdev up {{APP}}
+framework: laravel-rust
+queue: true
+vite: true
+services: { postgres: true, redis: false }

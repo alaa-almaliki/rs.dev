@@ -1,0 +1,36 @@
+# {{APP}} (generated, do not edit). Certificate: {{CERT_HASH}}
+server {
+    listen {{ADDRESS}}:{{HTTP_PORT}};
+    server_name {{HOST}} *.{{HOST}};
+    return 301 https://$host$request_uri;
+}
+server {
+    listen {{ADDRESS}}:{{HTTPS_PORT}} ssl;
+    http2 on;
+    server_name {{HOST}} *.{{HOST}};
+    ssl_certificate {{CERT}};
+    ssl_certificate_key {{CERT_KEY}};
+
+    location / {
+        proxy_pass http://127.0.0.1:{{SERVER_PORT}};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 600s;
+        proxy_buffering off;
+        # Only nginx's own failures. The app's 502 and 503 responses pass through.
+        error_page 502 504 =503 /__rsdev/rebuilding.$rsdev_wait;
+    }
+    location /__rsdev/ {
+        internal;
+        alias {{PAGES}}/;
+        add_header Cache-Control no-store always;
+        add_header Retry-After 1 always;
+        add_header X-Rsdev-Rebuilding 1 always;
+    }
+}

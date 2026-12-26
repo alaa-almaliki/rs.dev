@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Rebuilding {{APP}}</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 34rem; margin: 18vh auto 0; padding: 0 1.5rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
+  code { font: .9em ui-monospace, monospace; background: color-mix(in srgb, currentColor 10%, transparent); padding: .15em .4em; border-radius: .3em; }
+  #slow { margin-top: 2rem; }
+  li { margin: .4rem 0; }
+</style>
+<h1>Rebuilding {{APP}}…</h1>
+<p>This page reloads by itself when the app answers.</p>
+<div id="slow">
+  <p>If this lasts, the app may have failed to build, or be stopped:</p>
+  <ul>
+    <li>See the build output: <code>rsdev logs {{APP}} server</code></li>
+    <li>Start the app: <code>rsdev up {{APP}}</code></li>
+  </ul>
+</div>
+<script>
+  setInterval(async () => {
+    try {
+      const r = await fetch(location.href, { method: 'HEAD', headers: { Accept: 'text/html' }, cache: 'no-store' });
+      if (!r.headers.has('X-Rsdev-Rebuilding')) location.reload();
+    } catch {}
+  }, 1000);
+</script>
+</html>

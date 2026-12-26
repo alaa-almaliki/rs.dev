@@ -1,0 +1,6 @@
+# bin/rsdev sources lib/*.sh together, so linting one file alone can't see the others.
+disable=SC2034   # set in one module, used in another
+disable=SC2154   # set in another module
+disable=SC1090   # computed paths
+disable=SC1091
+disable=SC2016   # literal $ in nginx, awk and test text

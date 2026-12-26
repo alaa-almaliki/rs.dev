@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>{{LABEL}}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>{{RUNNER}}</string>
+    <string>{{APP}}</string>
+    <string>{{PROCESS}}</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>NVM_DIR</key><string>{{NVM_DIR}}</string>
+    <key>LANG</key><string>en_US.UTF-8</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <!-- Longer than Laravel Rust's own 20-second shutdown limit. -->
+  <key>ExitTimeOut</key><integer>25</integer>
+  <!-- Otherwise macOS slows builds down and allows only 256 open files. -->
+  <key>ProcessType</key><string>Interactive</string>
+  <key>SoftResourceLimits</key>
+  <dict><key>NumberOfFiles</key><integer>10240</integer></dict>
+  <key>StandardOutPath</key><string>{{LOG}}</string>
+  <key>StandardErrorPath</key><string>{{LOG}}</string>
+</dict>
+</plist>

@@ -1,0 +1,66 @@
+#!/bin/bash
+# rsdev: run Laravel Rust apps at https://<app>.rs.test, beside Harbor.
+set -euo pipefail
+
+src="${BASH_SOURCE[0]}"
+while [ -h "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+done
+RSDEV_ROOT="$(cd -P "$(dirname "$src")/.." && pwd)"
+export RSDEV_ROOT
+
+for module in common state manifest dotenv toolchain laravel launchd network nginx services db app process doctor setup; do . "$RSDEV_ROOT/lib/$module.sh"; done
+
+usage() {
+  cat <<'USAGE'
+Usage: rsdev <command> [--yes]
+
+  setup                 Install the address, DNS and nginx
+  teardown [--purge]    Remove them; --purge also deletes app settings
+  doctor                Check requirements and report fixes
+  new <app>             Create an app, set it up and start it
+  init <app> [--use-postgres]   Set up an app that is already in projects/
+  up <app>              Start an app
+  down <app>            Stop it
+  status                Show apps, ports, memory and disk
+  logs <app> [server|queue|vite]   Follow an app's logs
+  laravel|cargo|npm <app> <args>   Run a tool with the app's versions
+  db <app> [shell|dump [file]|restore <file>|reset]   Use its database
+  clean <app>           Delete its build files
+  remove <app> [--purge]   Unregister it; --purge also deletes its database
+  shell <app>           Open a shell with the app's tools
+  env <app>             Print the tools' paths, for editors
+  help                  Show this text
+
+--yes answers every confirmation.
+USAGE
+}
+
+if [ "${1-}" = --yes ]; then RSDEV_YES=1; shift; fi
+command="${1-}"
+[ $# -eq 0 ] || shift
+
+# Take --yes out of the arguments, up to a `--`. Pass-through commands keep theirs.
+args=()
+case "$command" in
+  laravel|cargo|npm) args=("$@") ;;
+  *)
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --) args+=("$@"); break ;;
+        --yes) RSDEV_YES=1 ;;
+        *) args+=("$1") ;;
+      esac
+      shift
+    done ;;
+esac
+set -- ${args[@]+"${args[@]}"}
+
+case "$command" in
+  setup|teardown|doctor|new|init|up|down|status|logs|laravel|cargo|npm|shell|env|db|clean|remove) "cmd_$command" "$@" ;;
+  help|-h|--help) usage ;;
+  '') usage >&2; exit 1 ;;
+  *) err "unknown command: $command"; usage >&2; exit 1 ;;
+esac

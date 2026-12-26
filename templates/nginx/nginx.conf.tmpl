@@ -1,0 +1,57 @@
+# rs.dev's own nginx config (generated, do not edit).
+# The master runs as root for ports 80 and 443; workers run as the user.
+user {{USER}} {{GROUP}};
+worker_processes auto;
+worker_rlimit_nofile 10000;
+pid {{RUN}}/nginx.pid;
+error_log {{LOG_DIR}}/nginx-error.log;
+
+events { worker_connections 1024; }
+
+http {
+    include {{BREW_PREFIX}}/etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    # Own temp folders: the built-in ones are shared with other Homebrew nginx instances.
+    client_body_temp_path {{RUN}}/nginx-body;
+    proxy_temp_path {{RUN}}/nginx-proxy;
+    fastcgi_temp_path {{RUN}}/nginx-fastcgi;
+    uwsgi_temp_path {{RUN}}/nginx-uwsgi;
+    scgi_temp_path {{RUN}}/nginx-scgi;
+
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 65;
+    client_max_body_size 128M;
+    server_tokens off;
+
+    access_log {{LOG_DIR}}/nginx-access.log;
+
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        '' '';
+    }
+
+    # What a visitor sees while an app is not answering: a page for a browser loading
+    # one, plain text for everything else. Inertia requests also accept text/html.
+    map "$request_method|$http_x_inertia|$http_accept" $rsdev_wait {
+        default txt;
+        "~^(GET|HEAD)\|\|.*text/html" html;
+    }
+
+    include {{SITES}}/*.conf;
+
+    server {
+        listen {{ADDRESS}}:{{HTTP_PORT}} default_server;
+        server_name _;
+        return 404;
+    }
+    server {
+        listen {{ADDRESS}}:{{HTTPS_PORT}} ssl default_server;
+        http2 on;
+        server_name _;
+        ssl_certificate {{CERT}};
+        ssl_certificate_key {{CERT_KEY}};
+        return 404;
+    }
+}

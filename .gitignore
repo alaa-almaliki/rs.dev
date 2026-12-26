@@ -1,0 +1,7 @@
+/projects/
+/etc/
+/certs/
+/var/
+/toolchain/
+.DS_Store
+node_modules/

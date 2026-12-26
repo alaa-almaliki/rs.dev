@@ -1,0 +1,74 @@
+#!/bin/bash
+# Stands in for programs that change the system. Each call is logged to $STUB_LOG;
+# $STUB_STATE holds what the fake system currently looks like.
+name="$(basename "$0")"
+printf '%s %s\n' "$name" "$*" >> "$STUB_LOG"
+case "$name" in
+  sudo)
+    args=()
+    while [ $# -gt 0 ]; do
+      case "$1 ${2-}" in "-o root"|"-g wheel") shift ;; *) args+=("$1") ;; esac
+      shift
+    done
+    exec "${args[@]}" ;;
+  launchctl)
+    label="$(basename "${3-${2-}}" .plist)"
+    case "$1" in
+      bootstrap)
+        [ -f "$3" ] || exit 5
+        [ ! -e "$STUB_STATE/job.$label" ] || exit 37
+        echo 4242 > "$STUB_STATE/job.$label"
+        case "$label" in dev.rs.app.*) # really run app jobs, in their own process group
+          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist_file" 2>/dev/null; }
+          plist_file="$3"; argv=(); i=0
+          while a="$(plist "ProgramArguments:$i")"; do argv+=("$a"); i=$((i + 1)); done
+          perl -e 'setpgrp; exec @ARGV' "${argv[@]}" >> "$(plist StandardOutPath)" 2>&1 </dev/null &
+          echo "$!" > "$STUB_STATE/job.$label" ;;
+        esac
+        [ "$label" != dev.rs.loopback ] || touch "$STUB_STATE/alias" ;;
+      bootout) [ -e "$STUB_STATE/job.$label" ] || exit 3; 
+        pid="$(cat "$STUB_STATE/job.$label")"; rm "$STUB_STATE/job.$label"
+        case "$label" in dev.rs.app.*) kill -TERM -- "-$pid" 2>/dev/null ;; esac; true ;;
+      print)
+        [ ! -e "$STUB_STATE/launchctl-broken" ] || exit 1
+        [ -e "$STUB_STATE/job.$label" ] || exit 113
+        pid="$(cat "$STUB_STATE/job.$label")"
+        if [ "$pid" = 4242 ] || [ -z "$pid" ] || kill -0 "$pid" 2>/dev/null; then printf '\tpid = %s\n' "${pid:-4242}"; fi ;;
+    esac ;;
+  ifconfig)
+    if [ "${2-}" = -alias ]; then rm -f "$STUB_STATE/alias"; exit; fi
+    printf '\tinet 127.0.0.1 netmask 0xff000000\n'
+    [ ! -e "$STUB_STATE/alias" ] || printf '\tinet 127.0.0.2 netmask 0xff000000\n' ;;
+  nginx) [ ! -e "$STUB_STATE/nginx-bad" ] || { echo "nginx: [emerg] bad config" >&2; exit 1; } ;;
+  mkcert)
+    if [ "$1" = -CAROOT ]; then echo "$STUB_STATE/ca"; exit; fi
+    [ "$1" = -cert-file ] || exit 0
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 800 \
+      -subj /CN=stub -out "$2" -keyout "$4" >/dev/null 2>&1 ;;
+  lsof) # a file named port.<n> holds the name of the program using it
+    for a in "$@"; do
+      case "$a" in -iTCP:*) p="$STUB_STATE/port.${a#-iTCP:}"; [ -f "$p" ] || exit 1; printf 'p1\nc%s\n' "$(cat "$p")" ;; esac
+    done ;;
+  netstat) ;;
+  docker)
+    case "$1" in
+      info) [ ! -e "$STUB_STATE/docker-down" ] ;;
+      compose)
+        [ ! -e "$STUB_STATE/docker-down" ] || exit 1
+        last="${!#}"
+        case " $* " in
+          *" up "*) [ ! -e "$STUB_STATE/service-bad" ] || exit 1; touch "$STUB_STATE/service.$last" ;;
+          *" stop "*) rm -f "$STUB_STATE/service.$last" ;;
+          *" down "*) rm -f "$STUB_STATE"/service.* ;;
+          *" pg_dump "*) echo "CREATE TABLE users (id int);"; [ ! -e "$STUB_STATE/dump-bad" ] ;;
+          *" restore_"*) cat >> "$STUB_STATE/restored"; [ ! -e "$STUB_STATE/restore-bad" ] ;;
+          *" exec "*) cat >> "$STUB_STATE/sql" ;;
+        esac ;;
+      volume)
+        case "$2" in
+          inspect) [ -e "$STUB_STATE/volume.$3" ] ;;
+          rm) rm "$STUB_STATE/volume.$3" ;;
+        esac ;;
+      ps) cat "$STUB_STATE/docker-ps" 2>/dev/null || true ;;
+    esac ;;
+esac
