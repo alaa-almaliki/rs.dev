@@ -9,14 +9,16 @@ db_url() { # <app>
   printf 'postgres://%s:%s@127.0.0.1:%s/%s' "$name" "$(state_get "$1" DB_PASSWORD)" "$RSDEV_POSTGRES_PORT" "$name"
 }
 
+# The app's tests make numbered copies of its database, connecting to "postgres" to do so.
 db_ensure() { # <app>; the password goes through stdin, never a command line
   local name out; name="$(app_ident "$1")"
   out="$(_psql_admin 2>&1 <<SQL
 SELECT 'CREATE ROLE $name' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$name') \gexec
-ALTER ROLE $name LOGIN PASSWORD '$(state_get "$1" DB_PASSWORD)';
+ALTER ROLE $name LOGIN CREATEDB PASSWORD '$(state_get "$1" DB_PASSWORD)';
 SELECT 'CREATE DATABASE $name OWNER $name' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '$name') \gexec
 REVOKE CONNECT ON DATABASE $name FROM PUBLIC;
 REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
+GRANT CONNECT ON DATABASE postgres TO $name;
 SQL
   )" || { err "could not create the database $name: $out"; return 1; }
 }
@@ -26,12 +28,14 @@ RSDEV_BACKUPS="$RSDEV_VAR/backups"
 _db_new_name() { printf 'restore_%s' "$(app_ident "$1")"; }
 _db_old_name() { printf 'replaced_%s' "$(app_ident "$1")"; }
 
-db_drop() { # <app>: its database and role
+db_drop() { # <app>: its database, the copies its tests made, and its role
   local name out; name="$(app_ident "$1")"
   out="$(_psql_admin 2>&1 <<SQL
 DROP DATABASE IF EXISTS $name WITH (FORCE);
 DROP DATABASE IF EXISTS $(_db_new_name "$1") WITH (FORCE);
 DROP DATABASE IF EXISTS $(_db_old_name "$1") WITH (FORCE);
+SELECT format('DROP DATABASE %I WITH (FORCE)', datname) FROM pg_database WHERE datdba = (SELECT oid FROM pg_roles WHERE rolname = '$name') \gexec
+SELECT 'DROP OWNED BY $name' WHERE EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$name') \gexec
 DROP ROLE IF EXISTS $name;
 SQL
   )" || { err "could not delete the database $name: $out"; return 1; }

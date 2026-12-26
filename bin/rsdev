@@ -32,6 +32,7 @@ Usage: rsdev <command> [--yes]
   remove <app> [--purge]   Unregister it; --purge also deletes its database
   shell <app>           Open a shell with the app's tools
   env <app>             Print the tools' paths, for editors
+  skill [app]           Refresh the agent skill in one app, or all of them
   help                  Show this text
 
 --yes answers every confirmation.
@@ -59,7 +60,7 @@ esac
 set -- ${args[@]+"${args[@]}"}
 
 case "$command" in
-  setup|teardown|doctor|new|init|up|down|status|logs|laravel|cargo|npm|shell|env|db|clean|remove) "cmd_$command" "$@" ;;
+  setup|teardown|doctor|new|init|up|down|status|logs|laravel|cargo|npm|shell|env|db|clean|remove|skill) "cmd_$command" "$@" ;;
   help|-h|--help) usage ;;
   '') usage >&2; exit 1 ;;
   *) err "unknown command: $command"; usage >&2; exit 1 ;;

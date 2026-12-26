@@ -44,13 +44,14 @@ After a restart of the Mac no app is running. Start the ones you want with `rsde
 | `rsdev db <app> dump [file]` | Back it up, by default to `var/backups/` |
 | `rsdev db <app> restore <file>` | Replace it with a backup. A backup that fails to load changes nothing |
 | `rsdev db <app> reset` | Empty it and migrate |
+| `rsdev skill [app]` | Refresh the agent skill in one app, or in all of them |
 | `rsdev clean <app>` | Delete build files, about 1.5 GB per app |
 | `rsdev remove <app> [--purge]` | Unregister an app. `--purge` also deletes its database |
 | `rsdev teardown [--purge]` | Uninstall. See below |
 
 Commands that delete data ask first; `--yes` answers for you. Nothing ever deletes `projects/<app>`.
 
-App names use lowercase letters, numbers and hyphens.
+App names use lowercase letters, numbers and hyphens, and can't end in a hyphen and a number: `shop2`, not `shop-2`. That form is used for the databases that `cargo test` makes.
 
 ## App settings
 
@@ -74,6 +75,12 @@ In `.env`, rs.dev changes only `APP_URL`, `SERVER_HOST`, `SERVER_PORT`, `DATABAS
 ### Bringing an existing app
 
 Put it in `projects/<app>` and run `rsdev init <app>`. If it has its own database, that stays; `rsdev init <app> --use-postgres` switches it to a new, empty one. `init` also prints a line to add to `src/app.rs`, without which the app builds `http://` links.
+
+## Coding agents
+
+`rsdev new` and `rsdev init` add a skill to the app, in `.claude/skills/rsdev` for Claude Code and `.agents/skills/rsdev` for other agents. It tells them to use `rsdev` for commands, tests, logs and the database. Commit it with the app.
+
+An existing copy is never overwritten by `init`. After changing `ai/skills/rsdev`, run `rsdev skill` to replace the copies.
 
 ## Editors
 

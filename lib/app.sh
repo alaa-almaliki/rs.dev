@@ -20,6 +20,13 @@ _app_services_up() {
 app_services_up() { with_lock services _app_services_up "$1"; }
 
 require_setup() { is_set_up || die "rs.dev isn't set up yet. Run: rsdev setup"; }
+# Tests use copies of an app's database called <app>_1, <app>_2 and so on.
+refuse_test_name() { # <app>
+  local end="${1##*-}"
+  if [ -f "$RSDEV_STATE/$1" ] || [ "$end" = "$1" ]; then return 0; fi
+  case "$end" in *[!0-9]*) return 0 ;; esac
+  die "an app name can't end in -$end, because '${1%-*}' would use that name for its test databases. Try: ${1%-*}$end"
+}
 require_registered() { # <app>
   require_app_name "${1-}"
   [ "$(state_get "$1" REGISTERED)" = 1 ] || die "rs.dev doesn't know '$1'. Run: rsdev init $1"
@@ -49,6 +56,7 @@ init_app() { # <app> [--use-postgres]
 
   # Everything that can be wrong is checked before anything is created.
   require_setup
+  refuse_test_name "$app"
   [ -d "$dir" ] || die "$dir does not exist. Put the app there, or create one with: rsdev new $app"
   laravel_is_app "$dir" || die "$dir is not a Laravel Rust app: its Cargo.toml has no laravel-rust dependency"
   [ -f "$env" ] || [ -f "$dir/.env.example" ] || die "$dir has no .env or .env.example"
@@ -60,6 +68,7 @@ init_app() { # <app> [--use-postgres]
   if [ ! -e "$dir/rust-toolchain.toml" ] && [ ! -e "$dir/rust-toolchain" ]; then
     render "$RSDEV_TEMPLATES/manifest/rust-toolchain.toml.tmpl" "$dir/rust-toolchain.toml"
   fi
+  skill_add "$app"
   if [ ! -f "$env" ]; then cp "$dir/.env.example" "$env"; step "made .env from .env.example"; fi
 
   on="$(manifest_get "$app" postgres)" || exit 1
@@ -91,6 +100,7 @@ cmd_new() { # <app>
   [ $# -eq 1 ] || die "usage: rsdev new <app>"
   dir="$(app_dir "$app")"
   require_setup
+  refuse_test_name "$app"
   if [ -e "$dir" ]; then die "$dir already exists. To use it: rsdev init $app, then rsdev up $app"; fi
   if [ -f "$RSDEV_STATE/$app" ]; then
     warn "an earlier app named $app left its database, and this one will use it. For an empty one, run this afterwards: rsdev db $app reset"
@@ -104,6 +114,31 @@ cmd_new() { # <app>
   init_app "$app"
   laravel_migrate "$app" || die "$app is set up, but its migrations failed. Fix the problem above, then run: rsdev laravel $app migrate && rsdev up $app"
   cmd_up "$app"
+}
+
+# The skill tells coding agents how to use rsdev. Each app gets a copy, to commit with its code.
+RSDEV_SKILL="$RSDEV_ROOT/ai/skills/rsdev"
+RSDEV_SKILL_DIRS=".claude/skills/rsdev .agents/skills/rsdev" # Claude Code, then other agents
+
+skill_add() { # <app> [replace]; an existing copy stays unless replacing
+  local place dest
+  for place in $RSDEV_SKILL_DIRS; do
+    dest="$(app_dir "$1")/$place"
+    if [ -e "$dest" ] && [ "${2-}" != replace ]; then continue; fi
+    if ! mkdir -p "$dest" || ! cp -R "$RSDEV_SKILL/." "$dest/"; then die "could not write $dest"; fi
+  done
+}
+
+cmd_skill() { # [app]
+  [ $# -le 1 ] || die "usage: rsdev skill [app]"
+  local app apps
+  if [ $# -eq 1 ]; then require_registered "$1"; apps="$1"; else apps="$(state_apps)"; fi
+  [ -n "$apps" ] || die "no apps yet. Create one with: rsdev new <app>"
+  for app in $apps; do
+    if [ ! -d "$(app_dir "$app")" ]; then warn "skipped $app: $(app_dir "$app") does not exist"; continue; fi
+    skill_add "$app" replace
+    ok "$app has the current rsdev skill"
+  done
 }
 
 cmd_clean() { # <app>

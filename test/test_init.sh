@@ -67,6 +67,15 @@ assert_contains "says no data was copied" "no data was copied" "$out"
 assert_contains "and names the old one, without its password" "db.internal/shop" "$out"
 assert_eq "managed now" 1 "$(state_get own DB_MANAGED)"
 
+fixture_app shop-2
+out="$(rsdev init shop-2 2>&1)"; rc=$?
+assert_eq "a name that clashes with shop's test databases is refused" 1 "$rc"
+assert_contains "and says why" "test databases" "$out"
+assert_fail "nothing is allocated" test -e "$RSDEV_VAR/apps/shop-2"
+assert_contains "new refuses it too" "test databases" "$(rsdev new shop-3 2>&1)"
+assert_fail "before creating anything" test -e "$RSDEV_PROJECTS/shop-3"
+mv "$RSDEV_PROJECTS/shop-2" "$RSDEV_PROJECTS/shop2"; assert_ok "without the hyphen it's fine" rsdev init shop2
+
 fixture_app sqlite; dotenv_set "$RSDEV_PROJECTS/sqlite/.env" DB_CONNECTION sqlite
 assert_ok "init an SQLite app" rsdev init sqlite
 assert_eq "its database is left alone" "0 postgres://postgres@127.0.0.1/laravel" "$(state_get sqlite DB_MANAGED) $(dotenv_get "$RSDEV_PROJECTS/sqlite/.env" DATABASE_URL)"

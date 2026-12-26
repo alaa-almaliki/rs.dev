@@ -35,6 +35,12 @@ assert_fail "and stops after it" test -e "$STUB_STATE/service.postgres"
 cp "$RSDEV_TOOLCHAIN/bin/laravel" "$SANDBOX/laravel"; printf '#!/bin/bash\n%s\n' "$peek" > "$RSDEV_TOOLCHAIN/bin/laravel"
 rm "$STUB_STATE/seen"; rsdev laravel demo migrate >/dev/null 2>&1
 assert_eq "and under a migration" up "$(cat "$STUB_STATE/seen")"
+mkdir -p "$RSDEV_TOOLCHAIN/cargo/bin"; cp "$RSDEV_TOOLCHAIN/bin/laravel" "$RSDEV_TOOLCHAIN/cargo/bin/cargo"
+rm "$STUB_STATE/seen"; rsdev cargo demo test posts >/dev/null 2>&1
+assert_eq "and under the app's tests" up "$(cat "$STUB_STATE/seen")"
+assert_fail "and stops after them" test -e "$STUB_STATE/service.postgres"
+rsdev cargo demo fmt >/dev/null 2>&1
+assert_eq "but formatting doesn't start it" down "$(cat "$STUB_STATE/seen")"
 cp "$SANDBOX/laravel" "$RSDEV_TOOLCHAIN/bin/laravel"
 assert_fail "and stops after that" test -e "$STUB_STATE/service.postgres"
 mkdir -p "$RSDEV_VAR/service-users"; printf 'Mon Jan 1 00:00:00 2001\npostgres\n' > "$RSDEV_VAR/service-users/$$"

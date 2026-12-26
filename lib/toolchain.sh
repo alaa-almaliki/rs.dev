@@ -60,15 +60,21 @@ _pass_through() { # <program> <app> <args...>
 }
 
 # App commands such as migrate need the database, so it runs for as long as they do.
-cmd_laravel() {
-  local app="${1-}" services
-  require_app_name "$app"
-  laravel_notice_database "$app"
-  services="$(app_services "$app")" || exit 1
-  if [ -z "$services" ]; then _pass_through laravel "$@"; fi
-  with_services "$services" _pass_through laravel "$@"
+_with_app_services() { # <tool> <app> <args>
+  local services
+  require_app_name "${2-}"
+  laravel_notice_database "$2"
+  services="$(app_services "$2")" || exit 1
+  if [ -z "$services" ]; then _pass_through "$@"; fi
+  with_services "$services" _pass_through "$@"
 }
-cmd_cargo()   { _pass_through cargo "$@"; }
+cmd_laravel() { _with_app_services laravel "$@"; }
+cmd_cargo() {
+  case "${2-}" in
+    test|t|nextest|run|r) _with_app_services cargo "$@" ;; # these run the app's code
+    *) _pass_through cargo "$@" ;;
+  esac
+}
 cmd_npm()     { _pass_through npm "$@"; }
 
 cmd_env() { # <app>

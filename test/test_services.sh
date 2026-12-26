@@ -37,6 +37,8 @@ db_ensure one
 sql="$(cat "$STUB_STATE/sql")"
 assert_contains "creates the database" "CREATE DATABASE app_one OWNER app_one" "$sql"
 assert_contains "keeps other apps out" "REVOKE CONNECT ON DATABASE app_one FROM PUBLIC" "$sql"
+assert_contains "tests may make their own copies of it" "ALTER ROLE app_one LOGIN CREATEDB PASSWORD" "$sql"
+assert_contains "which starts from the postgres database" "GRANT CONNECT ON DATABASE postgres TO app_one" "$sql"
 assert_lacks "no password in any command line" "$password" "$(cat "$STUB_LOG")"
 assert_lacks "nor the admin password" "$admin" "$(cat "$STUB_LOG")"
 touch "$STUB_STATE/service-bad"

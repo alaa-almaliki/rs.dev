@@ -53,6 +53,7 @@ rm "$STUB_STATE/docker-down"
 mkdir -p "$RSDEV_VAR/backups" "$RSDEV_VAR/log/demo"; touch "$RSDEV_VAR/backups/demo-1.sql.gz"
 assert_ok "purge works after remove" rsdev remove demo --purge --yes
 assert_contains "drops the database" "DROP DATABASE IF EXISTS app_demo WITH (FORCE)" "$(cat "$STUB_STATE/sql")"
+assert_contains "and the copies its tests made" "WHERE datdba = (SELECT oid FROM pg_roles WHERE rolname = 'app_demo')" "$(cat "$STUB_STATE/sql")"
 assert_contains "and the role" "DROP ROLE IF EXISTS app_demo" "$(cat "$STUB_STATE/sql")"
 assert_fail "forgets ports and password" test -e "$RSDEV_VAR/apps/demo"
 assert_fail "deletes logs" test -e "$RSDEV_VAR/log/demo"
